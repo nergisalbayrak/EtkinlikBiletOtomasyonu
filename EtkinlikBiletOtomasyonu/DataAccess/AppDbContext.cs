@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using EtkinlikBiletOtomasyonu.Entities;
 
 namespace EtkinlikBiletOtomasyonu.DataAccess;
@@ -15,7 +15,7 @@ public class AppDbContext : DbContext
     {
         if (!optionsBuilder.IsConfigured)
         {
-            optionsBuilder.UseNpgsql("Host=localhost;Port=5432;Database=etkinlik_bilet_db;Username=postgres;Password=postgres");
+            optionsBuilder.UseNpgsql("Host=127.0.0.1;Port=5433;Database=etkinlik_bilet_db;Username=postgres;Password=postgres");
         }
     }
 

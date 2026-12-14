@@ -1,17 +1,19 @@
-using DevExpress.XtraBars.FluentDesignSystem;
 using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
 using System.Drawing;
 using System.Windows.Forms;
 using EtkinlikBiletOtomasyonu.DataAccess;
+using EtkinlikBiletOtomasyonu.UI.Controls;
+using EtkinlikBiletOtomasyonu.UI.Dialogs;
 
 namespace EtkinlikBiletOtomasyonu.UI;
 
-public partial class MainDashboardForm : FluentDesignForm
+public partial class MainDashboardForm : XtraForm
 {
-    private FluentDesignFormContainer panelMainContent = null!;
+    private PanelControl panelMainContent = null!;
     private AccordionControl accordionControl = null!;
-    private FluentDesignFormControl fluentDesignFormControl = null!;
+    private PanelControl panelTopBar = null!;
+    private LabelControl lblUserBadge = null!;
 
     public MainDashboardForm()
     {
@@ -21,35 +23,71 @@ public partial class MainDashboardForm : FluentDesignForm
 
     private void SetupDashboard()
     {
-        this.Text = "Etkinlik Bilet Otomasyonu - Ana Dashboard (" + (UserSession.CurrentUser?.Role ?? "Misafir") + ")";
-        this.Size = new Size(1100, 700);
+        this.Text = "Etkinlik & Bilet Otomasyonu";
+        this.Size = new Size(1280, 780);
         this.StartPosition = FormStartPosition.CenterScreen;
 
-        panelMainContent = new FluentDesignFormContainer();
-        panelMainContent.Dock = DockStyle.Fill;
-        this.Controls.Add(panelMainContent);
+        panelTopBar = new PanelControl();
+        panelTopBar.Dock = DockStyle.Top;
+        panelTopBar.Height = 56;
+        panelTopBar.Appearance.BackColor = Color.FromArgb(30, 41, 59);
+        panelTopBar.Appearance.Options.UseBackColor = true;
+        panelTopBar.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+
+        var lblAppTitle = new LabelControl();
+        lblAppTitle.Text = "  ETKİNLİK & BİLET OTOMASYONU";
+        lblAppTitle.Appearance.ForeColor = Color.White;
+        lblAppTitle.Appearance.Font = new Font("Segoe UI", 13, FontStyle.Bold);
+        lblAppTitle.Dock = DockStyle.Left;
+        lblAppTitle.AutoSizeMode = LabelAutoSizeMode.None;
+        lblAppTitle.Size = new Size(350, 56);
+        panelTopBar.Controls.Add(lblAppTitle);
+
+        var user = UserSession.CurrentUser;
+        string userName = user?.Username ?? "Kullanıcı";
+        string role = user?.Role ?? "Misafir";
+        string roleDisplay = role == "Admin" ? "Yönetici" : "Kullanıcı";
+
+        lblUserBadge = new LabelControl();
+        lblUserBadge.Text = $"  {userName} ({roleDisplay})  ";
+        lblUserBadge.Appearance.BackColor = role == "Admin" ? Color.FromArgb(22, 163, 74) : Color.FromArgb(37, 99, 235);
+        lblUserBadge.Appearance.ForeColor = Color.White;
+        lblUserBadge.Appearance.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+        lblUserBadge.AutoSizeMode = LabelAutoSizeMode.None;
+        lblUserBadge.Size = new Size(220, 32);
+        lblUserBadge.Location = new Point(1020, 12);
+        lblUserBadge.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        panelTopBar.Controls.Add(lblUserBadge);
+
+        this.Controls.Add(panelTopBar);
 
         accordionControl = new AccordionControl();
         accordionControl.Dock = DockStyle.Left;
-        accordionControl.Width = 250;
-        
-        var rootGroup = accordionControl.Elements.Add();
-        rootGroup.Text = "Menü";
-        rootGroup.Expanded = true;
+        accordionControl.Width = 260;
+        accordionControl.BackColor = Color.FromArgb(24, 34, 52);
+        accordionControl.ForeColor = Color.White;
+        accordionControl.Appearance.Group.Normal.ForeColor = Color.White;
+        accordionControl.Appearance.Group.Hovered.ForeColor = Color.FromArgb(96, 165, 250);
+        accordionControl.Appearance.Item.Normal.ForeColor = Color.FromArgb(226, 232, 240);
+        accordionControl.Appearance.Item.Hovered.ForeColor = Color.White;
+        accordionControl.Appearance.Item.Hovered.BackColor = Color.FromArgb(37, 99, 235);
+        accordionControl.Appearance.Item.Pressed.ForeColor = Color.White;
+        accordionControl.Appearance.Item.Pressed.BackColor = Color.FromArgb(29, 78, 216);
 
-        string role = UserSession.CurrentUser?.Role ?? "Customer";
+        var rootGroup = accordionControl.Elements.Add();
+        rootGroup.Text = "Ana Menü";
+        rootGroup.Expanded = true;
 
         if (role == "Admin")
         {
-            AddNavItem(rootGroup, "Dashboard Özeti", ShowSummaryContent);
-            AddNavItem(rootGroup, "Etkinlik Yönetimi", ShowEventManagement);
-            AddNavItem(rootGroup, "Salon Yönetimi", ShowVenueManagement);
-            AddNavItem(rootGroup, "Satılan Biletler", ShowSoldTickets);
+            AddNavItem(rootGroup, "Yönetici Özeti", ShowAdminDashboard);
+            AddNavItem(rootGroup, "Yeni Etkinlik Ekle", ShowEventAdd);
+            AddNavItem(rootGroup, "Tüm Satılan Biletler", ShowSoldTickets);
         }
         else
         {
-            AddNavItem(rootGroup, "Etkinlikler & Bilet Al", ShowCustomerEvents);
-            AddNavItem(rootGroup, "Biletlerim & Rezervasyonlarım", ShowCustomerTickets);
+            AddNavItem(rootGroup, "Etkinlikler & Bilet Al", ShowEventBooking);
+            AddNavItem(rootGroup, "Biletlerim & Rezervasyonlarım", ShowMyTickets);
         }
 
         AddNavItem(rootGroup, "Çıkış Yap", (s, e) => {
@@ -61,21 +99,19 @@ public partial class MainDashboardForm : FluentDesignForm
 
         this.Controls.Add(accordionControl);
 
-        fluentDesignFormControl = new FluentDesignFormControl();
-        this.FluentDesignFormControl = fluentDesignFormControl;
-        fluentDesignFormControl.FluentDesignForm = this;
-        
-        var headerItem = new DevExpress.XtraBars.BarStaticItem();
-        headerItem.Caption = "Hoş geldiniz, " + (UserSession.CurrentUser?.Username ?? "Kullanıcı") + " (" + role + ")";
-        fluentDesignFormControl.Items.Add(headerItem);
+        panelMainContent = new PanelControl();
+        panelMainContent.Dock = DockStyle.Fill;
+        panelMainContent.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+        this.Controls.Add(panelMainContent);
+        panelMainContent.BringToFront();
 
         if (role == "Admin")
         {
-            ShowSummaryContent(null, null);
+            ShowAdminDashboard(null, null);
         }
         else
         {
-            ShowCustomerEvents(null, null);
+            ShowEventBooking(null, null);
         }
     }
 
@@ -87,84 +123,34 @@ public partial class MainDashboardForm : FluentDesignForm
         parent.Elements.Add(item);
     }
 
-    private void ShowSummaryContent(object? sender, EventArgs? e)
+    private void ShowAdminDashboard(object? sender, EventArgs? e) => SetContent(new AdminDashboardControl());
+    private void ShowEventAdd(object? sender, EventArgs? e) { var f = new EventAddForm(); f.ShowDialog(); }
+    private void ShowSoldTickets(object? sender, EventArgs? e) => SetContent(new SoldTicketsControl());
+    private void ShowEventBooking(object? sender, EventArgs? e)
     {
-        SetContent(new SummaryUserControl());
+        try
+        {
+            SetContent(new EventBookingControl());
+        }
+        catch (Exception ex)
+        {
+            ModernMessageDialog.ShowError("Etkinlikler yüklenirken bir hata oluştu: " + ex.Message);
+        }
     }
-
-    private void ShowEventManagement(object? sender, EventArgs? e)
-    {
-        SetContent(new PlaceholderUserControl("Etkinlik Yönetimi Ekranı (Yakında)"));
-    }
-
-    private void ShowVenueManagement(object? sender, EventArgs? e)
-    {
-        SetContent(new PlaceholderUserControl("Salon Yönetimi Ekranı (Yakında)"));
-    }
-
-    private void ShowSoldTickets(object? sender, EventArgs? e)
-    {
-        SetContent(new PlaceholderUserControl("Satılan Biletler Raporu (Yakında)"));
-    }
-
-    private void ShowCustomerEvents(object? sender, EventArgs? e)
-    {
-        SetContent(new PlaceholderUserControl("Etkinlikler & Bilet Al Ekranı (Yakında)"));
-    }
-
-    private void ShowCustomerTickets(object? sender, EventArgs? e)
-    {
-        SetContent(new PlaceholderUserControl("Biletlerim & Rezervasyonlarım Ekranı (Yakında)"));
-    }
+    private void ShowMyTickets(object? sender, EventArgs? e) => SetContent(new MyTicketsControl());
 
     private void SetContent(Control control)
     {
-        panelMainContent.Controls.Clear();
-        control.Dock = DockStyle.Fill;
-        panelMainContent.Controls.Add(control);
-    }
-}
-
-public class PlaceholderUserControl : XtraUserControl
-{
-    public PlaceholderUserControl(string message)
-    {
-        var lbl = new LabelControl();
-        lbl.Text = message;
-        lbl.Appearance.Font = new Font("Tahoma", 16, FontStyle.Bold);
-        lbl.AutoSizeMode = LabelAutoSizeMode.None;
-        lbl.Dock = DockStyle.Fill;
-        lbl.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
-        lbl.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
-        this.Controls.Add(lbl);
-    }
-}
-
-public class SummaryUserControl : XtraUserControl
-{
-    public SummaryUserControl()
-    {
-        var panel = new TableLayoutPanel();
-        panel.Dock = DockStyle.Fill;
-        panel.RowCount = 3;
-        panel.ColumnCount = 1;
-        panel.Padding = new Padding(30);
-
-        var lblTitle = new LabelControl();
-        lblTitle.Text = "Yönetici Dashboard Özeti";
-        lblTitle.Appearance.Font = new Font("Tahoma", 18, FontStyle.Bold);
-        panel.Controls.Add(lblTitle, 0, 0);
-
-        using var context = new AppDbContext();
-        int userCount = context.Users.Count();
-        int eventCount = context.Events.Count();
-        int ticketCount = context.Tickets.Count();
-
-        var lblStats = new LabelControl();
-        lblStats.Text = $"Sistemdeki Toplam Kullanıcı: {userCount}\nToplam Etkinlik: {eventCount}\nSatılan Bilet: {ticketCount}";
-        lblStats.Appearance.Font = new Font("Tahoma", 14);
-        panel.Controls.Add(lblStats, 0, 1);
-
-        this.Controls.Add(panel);
+        try
+        {
+            panelMainContent.Controls.Clear();
+            control.Dock = DockStyle.Fill;
+            panelMainContent.Controls.Add(control);
+            control.BringToFront();
+        }
+        catch (Exception ex)
+        {
+            ModernMessageDialog.ShowError("Sayfa yüklenirken bir hata oluştu: " + ex.Message);
+        }
     }
 }
